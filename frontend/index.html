@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartLeads BI — Standalone Backend Test</title>
+<style>
+  :root { --bg:#0f1220; --card:#171b2e; --line:#262b45; --txt:#e8eaf6; --mut:#8b90b0; --acc:#6c8cff; --ok:#3ddc84; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; border-bottom:1px solid var(--line); background:#12152a; }
+  header h1 { font-size:17px; margin:0; }
+  header .sub { color:var(--mut); font-size:12px; }
+  .wrap { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; padding:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); }
+  label { display:block; font-size:12px; color:var(--mut); margin:8px 0 3px; }
+  input, select, textarea, button { width:100%; padding:8px 9px; margin:2px 0; border:1px solid var(--line); border-radius:6px; background:#10132a; color:var(--txt); font-size:13px; }
+  input:focus, select:focus { outline:1px solid var(--acc); }
+  button { background:var(--acc); border:none; cursor:pointer; font-weight:600; margin-top:8px; }
+  button:hover { filter:brightness(1.1); }
+  button.ghost { background:transparent; border:1px solid var(--line); }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  pre { background:#0d1020; border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; max-height:260px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:5px 7px; border-bottom:1px solid var(--line); }
+  th { color:var(--mut); font-weight:600; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:11px; }
+  .pill.High, .pill.high { background:#4a1f2a; color:#ff9fae; }
+  .pill.Medium, .pill.medium { background:#3a3318; color:#ffd98a; }
+  .pill.Low, .pill.low { background:#1d2a3f; color:#9cc3ff; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  #events { font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SmartLeads BI — Standalone Backend Test</h1>
+    <div class="sub">Same backend logic as the production API, running in plain Node.js (no Next.js / DB / ML model)</div>
+  </div>
+  <div id="authstate" class="sub">not logged in</div>
+</header>
+
+<div class="wrap">
+
+  <!-- Auth -->
+  <section class="card">
+    <h2>1. Authentication</h2>
+    <label>Name</label><input id="regName" placeholder="Demo User" />
+    <label>Email</label><input id="authEmail" placeholder="demo@example.com" />
+    <label>Password (min 6)</label><input id="authPass" type="password" placeholder="••••••" />
+    <div class="row">
+      <button onclick="register()">Register</button>
+      <button onclick="login()">Login</button>
+      <button class="ghost" onclick="logout()">Logout</button>
+    </div>
+    <button class="ghost" onclick="me()">Who am I? (/api/auth/me)</button>
+    <pre id="authOut">Click a button…</pre>
+  </section>
+
+  <!-- Seed + Leads -->
+  <section class="card">
+    <h2>2. Seed &amp; Leads</h2>
+    <div class="row">
+      <button onclick="seed()">Seed demo data</button>
+      <button onclick="loadLeads()">Load leads</button>
+    </div>
+    <label>Search by name / platform / priority (query params)</label>
+    <input id="leadFilter" placeholder="e.g. ?priority=High  or  ?name=sarah" />
+    <div id="leadTable"><pre>No leads loaded yet.</pre></div>
+  </section>
+
+  <!-- Social -->
+  <section class="card">
+    <h2>3. Social comment → Lead</h2>
+    <label>Post</label>
+    <select id="postId"></select>
+    <label>User</label><input id="socUser" value="new_shopper" />
+    <label>Comment</label><input id="socText" value="RESTOCK size 10 please! What is the price?" />
+    <div class="row">
+      <button onclick="loadPosts()">Load posts</button>
+      <button onclick="postComment()">Comment → Lead</button>
+    </div>
+    <pre id="socOut">Add a comment; it becomes a scored lead.</pre>
+  </section>
+
+  <!-- Live -->
+  <section class="card">
+    <h2>4. Live dashboard snapshot</h2>
+    <div class="row">
+      <button onclick="liveSnapshot()">Get snapshot</button>
+      <button onclick="connectSSE()">Connect SSE</button>
+    </div>
+    <pre id="liveOut">Snapshot JSON + live events (Server-Sent Events) will appear here.</pre>
+    <div id="events"></div>
+  </section>
+
+  <!-- Upload -->
+  <section class="card">
+    <h2>5. File upload (CSV / XLSX / JSON)</h2>
+    <input type="file" id="csvFile" />
+    <button onclick="upload()">Upload &amp; import</button>
+    <pre id="upOut">Upload a CSV/XLSX. Column auto-mapping then scores every lead.</pre>
+  </section>
+
+  <!-- Chat -->
+  <section class="card">
+    <h2>6. AI Chat</h2>
+    <input id="chatQ" placeholder="e.g. show me high priority leads" />
+    <button onclick="chat()">Ask assistant</button>
+    <pre id="chatOut">Requires OPENROUTER_API_KEY. Without it you get the production fallback message.</pre>
+  </section>
+
+  <!-- Marketing -->
+  <section class="card">
+    <h2>7. Marketing strategy</h2>
+    <button onclick="marketing()">Generate strategy</button>
+    <pre id="mktOut">Generates a strategy + tasks from the current lead distribution.</pre>
+  </section>
+
+  <!-- Reviews -->
+  <section class="card">
+    <h2>8. Reviews + Competitor analysis</h2>
+    <label>Product name</label><input id="prodName" value="Summer Travel Backpack" />
+    <div class="row">
+      <button onclick="genReviews()">Generate reviews</button>
+      <button onclick="compAnalysis()">Competitor analysis</button>
+    </div>
+    <pre id="revOut">Deterministic template fallback used when no API key is set.</pre>
+  </section>
+
+  <!-- API keys -->
+  <section class="card">
+    <h2>9. API keys (scoped auth)</h2>
+    <label>Key name</label><input id="keyName" value="Demo integration" />
+    <label>Scopes (comma separated)</label><input id="keyScopes" value="leads:read,analytics:read" />
+    <div class="row">
+      <button onclick="createKey()">Create key</button>
+      <button onclick="listKeys()">List keys</button>
+    </div>
+    <pre id="keyOut">API keys protect every endpoint (Bearer slk_…).</pre>
+  </section>
+
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pre = (id, obj) => {
+  const el = $(id);
+  el.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+};
+async function jf(path, opts) {
+  const res = await fetch(path, opts);
+  let body = null;
+  try { body = await res.json(); } catch { body = await res.text(); }
+  return { status: res.status, body };
+}
+function authInfo() { return "authenticated via httpOnly cookie (same-origin)"; }
+
+async function register() {
+  const { status, body } = await jf("/api/auth/register", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: $("regName").value || "Demo User", email: $("authEmail").value || "demo@example.com", password: $("authPass").value }),
+  });
+  pre("authOut", { status, body });
+  $("authstate").textContent = status === 200 ? "registered ✓" : "register failed";
+}
+async function login() {
+  const { status, body } = await jf("/api/auth/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: $("authEmail").value || "demo@example.com", password: $("authPass").value }),
+  });
+  pre("authOut", { status, body });
+  $("authstate").textContent = status === 200 ? "logged in ✓" : "login failed";
+}
+async function logout() {
+  const { status, body } = await jf("/api/auth/logout", { method: "POST" });
+  pre("authOut", { status, body });
+  $("authstate").textContent = "logged out";
+}
+async function me() {
+  const { status, body } = await jf("/api/auth/me");
+  pre("authOut", { status, body });
+}
+
+async function seed() {
+  const { status, body } = await jf("/api/seed", { method: "POST" });
+  pre("leadTable", { status, body });
+}
+async function loadLeads() {
+  const { status, body } = await jf("/api/leads" + ($("leadFilter").value || ""));
+  if (status !== 200 || !Array.isArray(body)) { pre("leadTable", { status, body }); return; }
+  let html = "<table><tr><th>Name</th><th>Platform</th><th>Urgency</th><th>Score</th><th>Priority</th></tr>";
+  for (const l of body) {
+    html += `<tr><td>${l.name}</td><td>${l.platform}</td><td>${l.urgency}</td><td>${l.score}</td><td><span class="pill ${l.priority}">${l.priority}</span></td></tr>`;
+  }
+  html += "</table>";
+  $("leadTable").innerHTML = html;
+}
+
+async function loadPosts() {
+  const { status, body } = await jf("/api/mock-social");
+  if (status !== 200) { pre("socOut", { status, body }); return; }
+  const sel = $("postId");
+  sel.innerHTML = "";
+  for (const p of body.posts) {
+    const opt = document.createElement("option");
+    opt.value = p.id; opt.textContent = `${p.platform} — ${p.campaign}`;
+    sel.appendChild(opt);
+  }
+  pre("socOut", "Posts loaded.");
+}
+async function postComment() {
+  const { status, body } = await jf("/api/mock-social", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ postId: $("postId").value, user: $("socUser").value, text: $("socText").value }),
+  });
+  pre("socOut", { status, body });
+}
+
+async function liveSnapshot() {
+  const { status, body } = await jf("/api/live-feed");
+  pre("liveOut", { status, stats: body.stats, eventCount: (body.events || []).length, history: (body.history || []).slice(-3) });
+}
+function connectSSE() {
+  const es = new EventSource("/api/events");
+  const box = $("events");
+  box.innerHTML = "";
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    const line = document.createElement("div");
+    line.textContent = `${new Date(ev.timestamp).toLocaleTimeString()} [${ev.type}] ${JSON.stringify(ev.payload)}`;
+    box.prepend(line);
+  };
+  es.onopen = () => pre("liveOut", "SSE connected — live events streaming below.");
+}
+
+async function upload() {
+  const file = $("csvFile").files[0];
+  if (!file) { pre("upOut", "Pick a CSV/XLSX/JSON file first."); return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  let body = null;
+  try { body = await res.json(); } catch { body = await res.text(); }
+  if (body && body.mappingRequired) {
+    const confirmed = confirm("Columns not auto-detectable. Use suggested mapping and import?\n\n" + JSON.stringify(body.suggestedMapping, null, 2));
+    if (!confirmed) { pre("upOut", { status: res.status, body }); return; }
+    const fd2 = new FormData();
+    fd2.append("file", file);
+    fd2.append("mapping", JSON.stringify(body.suggestedMapping));
+    const res2 = await fetch("/api/upload", { method: "POST", body: fd2 });
+    let body2 = null;
+    try { body2 = await res2.json(); } catch { body2 = await res2.text(); }
+    pre("upOut", { status: res2.status, leadsImported: (body2.leads || []).length, body: body2 });
+    return;
+  }
+  pre("upOut", { status: res.status, leadsImported: (body.leads || []).length, mappingUsed: body.mappingUsed, leads: body.leads });
+}
+
+async function chat() {
+  const { status, body } = await jf("/api/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: $("chatQ").value || "how many leads do we have?", history: [] }),
+  });
+  pre("chatOut", { status, message: body.message, actions: body.actions, filteredCount: (body.filteredLeads || []).length });
+}
+
+async function marketing() {
+  const { status, body } = await jf("/api/marketing", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ assignTasks: true }),
+  });
+  pre("mktOut", { status, strategy: body.strategy, tasks: body.tasks });
+}
+
+async function genReviews() {
+  const { status, body } = await jf("/api/reviews/generate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ productName: $("prodName").value, count: 4 }),
+  });
+  pre("revOut", { status, summary: body.summary, reviews: body.reviews });
+}
+async function compAnalysis() {
+  const reviews = [{ rating: 5, title: "Love it", body: "Amazing quality and fast shipping. Highly recommend." }, { rating: 2, title: "Disappointed", body: "Broke after a week. Not worth the money." }];
+  const { status, body } = await jf("/api/competitor-reviews", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ productName: $("prodName").value, reviews }),
+  });
+  pre("revOut", { status, strategy: body.strategy, recommendations: body.recommendations });
+}
+
+async function createKey() {
+  const scopes = $("keyScopes").value.split(",").map((s) => s.trim()).filter(Boolean);
+  const { status, body } = await jf("/api/keys", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: $("keyName").value, scopes }),
+  });
+  pre("keyOut", { status, body });
+  if (body.data && body.data.token) {
+    const { status: s2, body: b2 } = await jf("/api/leads", { headers: { Authorization: `Bearer ${body.data.token}` } });
+    pre("keyOut", { created: body, testWithKey: { status: s2, leadsReturned: Array.isArray(b2) ? b2.length : b2 } });
+  }
+}
+async function listKeys() {
+  const { status, body } = await jf("/api/keys");
+  pre("keyOut", { status, body });
+}
+</script>
+</body>
+</html>

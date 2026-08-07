@@ -1,0 +1,11 @@
+name,email,phone,platform,signals,urgency,date
+Sarah Mitchell,sarah.m@example.com,+1 555-0101,Instagram,Added to cart; asked about shipping,high,2026-08-01
+James Carter,james.c@example.com,+1 555-0102,Facebook,Restock request; size inquiry,high,2026-08-02
+Aisha Khan,aisha.k@example.com,+1 555-0103,TikTok,Commented "how do I order?",medium,2026-08-02
+Tom Nguyen,tom.n@example.com,+1 555-0104,LinkedIn,Viewed pricing page twice,medium,2026-08-03
+Elena Petrova,elena.p@example.com,+1 555-0105,Twitter/X,Asked about bundle discount,low,2026-08-03
+Diego Alvarez,diego.a@example.com,+1 555-0106,Instagram,Wishlist saved 3 items,medium,2026-08-04
+Priya Patel,priya.p@example.com,+1 555-0107,Facebook,Messaged support re: stock,high,2026-08-04
+Lucas Meyer,lucas.m@example.com,+1 555-0108,LinkedIn,Downloaded product sheet,cold,2026-08-05
+Grace Liu,grace.l@example.com,+1 555-0109,TikTok,Commented "price?",low,2026-08-05
+Omar Haddad,omar.h@example.com,+1 555-0110,Instagram,Asked about fit; compared sizes,medium,2026-08-06
